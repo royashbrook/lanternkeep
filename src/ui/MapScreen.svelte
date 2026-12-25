@@ -109,6 +109,9 @@
     <span class="stat turn" id="turn">turn <b>{game.turn}</b></span>
   </header>
 
+  <!-- its own row above the board, always there, so it never covers a place and the board never jumps -->
+  <p class="hint" role="status">{hint}</p>
+
   <div class="boardwrap">
     <div class="board" class:port={!land}>
       <svg class="art" viewBox={`0 0 ${size.w} ${size.h}`} aria-hidden="true">
@@ -257,7 +260,6 @@
           </span>
         </button>
       {/each}
-      {#if hint}<p class="hint" role="status">{hint}</p>{/if}
       {#if toast}<p class="toast" role="status">{toast}</p>{/if}
     </div>
   </div>
@@ -273,7 +275,8 @@
           {:else}
             <b>{place.name}</b> is {placeKind(place)}{lit(place.id) ? " and it is lit." : " in the dark."}
           {/if}
-          {#if placeFoe}
+          <!-- who waits in a locked keep can wait: the words say what matters, and they fit the line -->
+          {#if placeFoe && !(place.id === pack.goal && !goalOpen(pack, game))}
             <span class="foes">
               {#each placeFoe.units as u, i (i)}<span class="mini"><Figure kind={u.foe} foe /></span>{/each}
               {#if placeFoe.yawns > 0}
