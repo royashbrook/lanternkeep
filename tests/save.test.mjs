@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { emberdale as pack } from "../src/content/emberdale.ts";
+import { walkerMoves } from "../src/engine/bot.ts";
 import { MAX_FIGHTERS, currentBattle, endTurn, finishBattle, movesFor, neighbours, newGame, offers, planMove, recruit } from "../src/engine/campaign.ts";
 import { checkGame, fromCode, fromSave, toCode, toSave } from "../src/engine/save.ts";
 
@@ -171,6 +173,20 @@ test("a code that loads is still a good save after the next moves", () => {
     }
   }
   assert.ok(loaded > 0, "some edited games really loaded");
+});
+
+test("a save written by 0.1.15 loads with its bands as they were, and plays on to the win", () => {
+  const raw = readFileSync(new URL("./save-0.1.15.json", import.meta.url), "utf8");
+  let g = fromSave(pack, raw);
+  assert.ok(g);
+  assert.deepEqual(g.bands.map((b) => b.slots), JSON.parse(raw).bands.map((b) => b.slots));
+  g = recruit(pack, g, "knight");
+  assert.ok(g.bands.some((b) => b.slots.includes(g.fighters.at(-1).id)), "a new friend finds a band");
+  for (let i = 0; i < 300 && g.phase !== "won"; i++) {
+    g = { ...(g.phase === "battle" ? finishBattle(pack, g) : endTurn(pack, walkerMoves(pack, g))), news: [] };
+    assert.ok(fromSave(pack, toSave(g)), `step ${i}`);
+  }
+  assert.equal(g.phase, "won");
 });
 
 test("the camp stops hiring when it is full", () => {

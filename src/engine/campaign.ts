@@ -276,6 +276,12 @@ export function rewardFor(pack: Pack, g: Game, log: BattleLog) {
   return log.win ? { xp: 16 + top * 6, coins: 6 + foes.length * 3 } : { xp: 10 + top * 2, coins: 4 };
 }
 
+/** the other bands that walked to the gloom at the front of the queue. if the first band wins, they share its stars */
+export const sharing = (g: Game) => {
+  const m = g.queue[0];
+  return m ? g.queue.filter((q) => q.gloom === m.gloom && q.band !== m.band).map((q) => q.band) : [];
+};
+
 /** apply the battle at the front of the queue, once, and move on */
 export function finishBattle(pack: Pack, g: Game): Game {
   if (g.phase !== "battle" || !g.queue.length) return g;
@@ -288,7 +294,8 @@ export function finishBattle(pack: Pack, g: Game): Game {
   const foe = n.gloom.find((b) => b.id === m.gloom)!;
   const reward = rewardFor(pack, g, log);
   n.coins += reward.coins;
-  for (const f of fightersIn(n, band)) grow(pack, n, f, reward.xp);
+  const shared = log.win ? sharing(g) : [];
+  for (const b of n.bands) if (b === band || shared.includes(b.id)) for (const f of fightersIn(n, b)) grow(pack, n, f, reward.xp);
   const poofed = log.units.filter((u, i) => u.side === "gloom" && log.hp[i] === 0).length;
   n.stats.poofs += poofed;
   if (log.win) {
@@ -300,7 +307,7 @@ export function finishBattle(pack: Pack, g: Game): Game {
     if (captain) {
       const f = makeFighter(pack, n.nextId++, captain.name, captain.cls, Math.max(captain.level, 1), true);
       n.fighters.push(f);
-      seat(n, f);
+      seat(pack, n, f);
       n.news.push({ k: "joined", fighter: f.id });
     }
   } else {
@@ -318,17 +325,14 @@ export function finishBattle(pack: Pack, g: Game): Game {
   return settle(pack, n);
 }
 
-/** a new friend sits in the first band with room, else waits in camp */
-function seat(g: Game, f: Fighter) {
-  const size = maxSize(g);
-  const order = [1, 4, 0, 2, 3, 5];
-  for (const band of g.bands) {
-    if (band.slots.filter((s) => s !== null).length >= size) continue;
-    const slot = order.find((s) => band.slots[s] === null);
-    if (slot === undefined) continue;
-    band.slots[slot] = f.id;
-    return;
-  }
+/** a new friend joins the first band with room, else waits in camp. those who guard or charge in
+ * take the front row, everyone else the back, as How to play says */
+function seat(pack: Pack, g: Game, f: Fighter) {
+  const band = g.bands.find((b) => b.slots.filter((s) => s !== null).length < maxSize(g));
+  const c = pack.classes[f.cls];
+  const order = c.guards || c.charge ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
+  const slot = order.find((s) => band?.slots[s] === null);
+  if (band && slot !== undefined) band.slots[slot] = f.id;
 }
 
 export function clearNews(g: Game): Game {
@@ -359,7 +363,7 @@ export function recruit(pack: Pack, g: Game, cls: string): Game {
   const top = n.fighters.reduce((sum, f) => sum + f.level, 0) / n.fighters.length;
   const f = makeFighter(pack, n.nextId++, name, cls, Math.max(1, Math.floor(top)));
   n.fighters.push(f);
-  seat(n, f);
+  seat(pack, n, f);
   return n;
 }
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { statsOf } from "../engine/battle.ts";
   import { buyGear, hireCost, MAX_FIGHTERS, MAX_PLAN, maxSize, offers, placeFighter, recruit, resetPlan, setPlan, xpNeeded, MAX_LEVEL } from "../engine/campaign.ts";
-  import type { Fighter, Game, Pack } from "../engine/types.ts";
+  import type { Band, Fighter, Game, Pack } from "../engine/types.ts";
   import type { Sound } from "../lib/sound.ts";
   import Badge from "./Badge.svelte";
   import Figure from "./Figure.svelte";
@@ -31,15 +31,35 @@
     onChange(next);
   }
 
+  const count = (b: Band) => b.slots.filter((s) => s !== null).length;
+  const allFull = $derived(game.bands.every((b) => count(b) >= size));
+  const GROW = "Bands get bigger as you light more lanterns.";
+  /** says why a move did nothing, so a tap is never silent */
+  let note = $state("");
+  /** a spot the picked fighter can really go to */
+  const canTake = (bandId: number, slot: number) => picked !== null && placeFighter(pack, game, picked, bandId, slot) !== game;
+
+  /** a full band keeps its empty spots shut to newcomers, and says so. the fighter stays picked to try a swap */
+  function moveTo(id: number, bandId: number, slot: number) {
+    const next = placeFighter(pack, game, id, bandId, slot);
+    const b = game.bands.find((x) => x.id === bandId);
+    if (next === game && b && b.slots[slot] === null && count(b) >= size) {
+      note = `${b.name} is full. Tap a friend in it to swap places. ${GROW}`;
+      return false;
+    }
+    change(next);
+    return true;
+  }
+
   function tapCell(bandId: number, slot: number, id: number | null) {
     if (justDragged) return;
+    note = "";
     if (picked !== null) {
       if (picked === id) {
         picked = null;
         return;
       }
-      change(placeFighter(pack, game, picked, bandId, slot));
-      picked = null;
+      if (moveTo(picked, bandId, slot)) picked = null;
       return;
     }
     if (id !== null) {
@@ -50,6 +70,7 @@
 
   function tapBench(id: number) {
     if (justDragged) return;
+    note = "";
     sound.play("tap");
     picked = picked === id ? null : id;
   }
@@ -82,8 +103,9 @@
     picked = null;
     const under = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-cell],[data-bench]");
     if (!under) return;
+    note = "";
     if (under.dataset.bench !== undefined) change(placeFighter(pack, game, was.id, null, 0));
-    else change(placeFighter(pack, game, was.id, Number(under.dataset.band), Number(under.dataset.slot)));
+    else moveTo(was.id, Number(under.dataset.band), Number(under.dataset.slot));
   }
   function cancel() {
     press = null;
@@ -99,7 +121,9 @@
     sound.play("coin");
     const f = next.fighters[next.fighters.length - 1];
     const seated = next.bands.find((b) => b.slots.includes(f.id));
-    hired = seated ? `${f.name} the ${f.cls} joined ${seated.name}!` : `${f.name} the ${f.cls} is waiting in camp. Your bands are full.`;
+    hired = seated
+      ? `${f.name} the ${f.cls} joined ${seated.name}!`
+      : `Every band is full, so ${f.name} the ${f.cls} is waiting in camp. In Bands, tap ${f.name}, then tap a friend to swap places. ${GROW}`;
     onChange(next);
   }
 
@@ -146,7 +170,7 @@
 
   <div class="campbody">
     {#if tab === "bands"}
-      <p class="lead">{pickedF ? `Tap a spot to move ${pickedF.name}.` : "Tap a fighter, then tap a spot. Front row fighters get hit first."}</p>
+      <p class="lead" role="status">{note || (pickedF ? `Tap a spot to move ${pickedF.name}.` : "Tap a fighter, then tap a spot. Front row fighters get hit first.")}</p>
       <div class="bandgrid">
         {#each game.bands as b (b.id)}
           <section class="bandcard" aria-label={b.name}>
@@ -155,20 +179,22 @@
             <div class="cells">
               {#each b.slots as id, slot (slot)}
                 {@const f = byId(id)}
+                {@const locked = !f && count(b) >= size && !(picked !== null && b.slots.includes(picked))}
                 <button
                   class="cell"
                   class:full={!!f}
                   class:picked={picked !== null && picked === id}
-                  class:target={picked !== null && picked !== id}
+                  class:target={canTake(b.id, slot)}
+                  class:locked
                   class:backrow={slot > 2}
                   data-cell
                   data-band={b.id}
                   data-slot={slot}
-                  aria-label={`${b.name}, ${slot < 3 ? "front" : "back"} row spot ${(slot % 3) + 1}: ${f ? `${f.name} the ${f.cls}` : "empty"}`}
+                  aria-label={`${b.name}, ${slot < 3 ? "front" : "back"} row spot ${(slot % 3) + 1}: ${f ? `${f.name} the ${f.cls}` : locked ? "shut, the band is full" : "empty"}`}
                   onpointerdown={(e) => down(e, id)}
                   onclick={() => tapCell(b.id, slot, id)}
                 >
-                  {#if f}{@render card(f)}{:else}<span class="rowword">{slot < 3 ? "front" : "back"}</span>{/if}
+                  {#if f}{@render card(f)}{:else if locked}<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg><span class="rowword">full</span>{:else}<span class="rowword">{slot < 3 ? "front" : "back"}</span>{/if}
                 </button>
               {/each}
             </div>
@@ -179,6 +205,9 @@
         <h2>Waiting in camp</h2>
         {#if pickedF && game.bands.some((b) => b.slots.includes(pickedF.id))}
           <button id="to-bench" class="secondary" onclick={toBench}>Move {pickedF.name} here</button>
+        {/if}
+        {#if bench.length && allFull}
+          <p class="quiet">Every band is full. Tap a friend here, then tap a friend in a band to swap them. {GROW}</p>
         {/if}
         {#if bench.length}
           <div class="benchlist">

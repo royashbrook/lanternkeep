@@ -4,7 +4,7 @@ import { emberdale as pack } from "../src/content/emberdale.ts";
 import { MAX_ROUNDS, fight, foeStats, statsOf } from "../src/engine/battle.ts";
 import {
   YAWN_LIMIT, buyGear, currentBattle, endTurn, finishBattle, fightersIn, hireCost, maxBands, maxSize, movesFor,
-  neighbours, newGame, offers, placeFighter, planMove, recruit, resetPlan, safePlace, setPlan,
+  neighbours, newGame, offers, placeFighter, planMove, recruit, resetPlan, rewardFor, safePlace, setPlan,
 } from "../src/engine/campaign.ts";
 
 const unit = (side, slot, cls, over = {}) => {
@@ -342,6 +342,75 @@ test("a beaten captain wakes up and joins the band", () => {
   assert.ok(g.fighters.at(-1).captain);
   assert.ok(g.lit.includes("moss"));
   assert.ok(g.bands.length >= 3, "the fort opens a new band");
+});
+
+test("two bands that walk to the same gloom both grow, though only the first one fights", () => {
+  const g = structuredClone(newGame(pack, 1));
+  for (const u of g.gloom.find((b) => b.id === "g-mill").units) u.hp = 1;
+  for (const b of g.bands) b.to = "mill";
+  const met = endTurn(pack, g);
+  assert.deepEqual(met.queue.map((m) => m.band), [1, 2]);
+  assert.equal(currentBattle(pack, met).win, true);
+  const after = play(met);
+  assert.equal(after.fights, met.fights + 1, "one battle");
+  const xp = rewardFor(pack, met, currentBattle(pack, met)).xp;
+  for (const f of after.fighters) assert.equal(f.xp, xp, `${f.name} got the stars`);
+});
+
+test("a band that loses still lets the next band try, and nobody shares a loss", () => {
+  const g = structuredClone(newGame(pack, 1));
+  g.lit.push("pebble");
+  for (const u of g.gloom.find((b) => b.id === "g-moss").units) (u.level = 9), (u.hp = foeStats(pack, u.foe, 9).max);
+  for (const b of g.bands) (b.at = "pebble"), (b.to = "moss");
+  const met = endTurn(pack, g);
+  assert.equal(currentBattle(pack, met).win, false);
+  const next = finishBattle(pack, met);
+  assert.deepEqual(next.queue.map((m) => m.band), [2], "the second band gets its own battle");
+});
+
+/** three bands open, each holds four, and the third is new and empty */
+const roomy = () => {
+  const g = structuredClone(newGame(pack, 1));
+  g.lit.push("pebble", "mill", "moss");
+  g.gloom = g.gloom.filter((b) => !["g-mill", "g-moss"].includes(b.id));
+  g.bands.push({ id: 3, name: "Band of the Glow", at: pack.home, to: null, slots: [null, null, null, null, null, null] });
+  g.coins = 1000;
+  return g;
+};
+
+test("a new friend joins the first band with room, in the row that fits its class", () => {
+  let g = recruit(pack, roomy(), "knight");
+  assert.equal(g.bands[0].slots.indexOf(g.fighters.at(-1).id), 0, "a knight: the first band, front row");
+  g = recruit(pack, g, "archer");
+  assert.equal(g.bands[1].slots.indexOf(g.fighters.at(-1).id), 3, "an archer: the first band is full now, so the next, back row");
+  assert.ok(g.bands[2].slots.every((s) => s === null), "a new band is not filled ahead of a band with room");
+});
+
+test("a back row that is full sends the friend to the front instead", () => {
+  const g = roomy();
+  g.fighters.push(...[7, 8, 9, 10, 11].map((id) => ({ ...g.fighters[0], id })));
+  g.nextId = 12;
+  g.bands[0].slots[0] = 7;
+  g.bands[1].slots[2] = 8;
+  g.bands[2].slots = [null, null, null, 9, 10, 11];
+  const n = recruit(pack, g, "archer");
+  assert.equal(n.bands[2].slots.indexOf(n.fighters.at(-1).id), 1);
+});
+
+test("a captain who wakes up after a fort joins the first band with room, in its row", () => {
+  let g = structuredClone(newGame(pack, 1));
+  const foe = g.gloom.find((b) => b.id === "g-moss");
+  for (const u of foe.units) u.hp = 1;
+  foe.yawns = YAWN_LIMIT;
+  g.gloom = g.gloom.filter((b) => b.id !== "g-mill");
+  g.lit.push("pebble", "mill");
+  g.bands[0].at = "pebble";
+  g.bands[0].to = "moss";
+  g = finishBattle(pack, endTurn(pack, g));
+  const captain = g.fighters.at(-1);
+  assert.ok(captain.captain);
+  assert.equal(pack.classes[captain.cls].guards, true, "this captain is a knight");
+  assert.equal(g.bands[0].slots.indexOf(captain.id), 0, "the first band, front row");
 });
 
 test("lighting the great lantern wins and nothing runs after it", () => {

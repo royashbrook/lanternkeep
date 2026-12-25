@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { fightersIn, goalOpen, movesFor, placeOf, YAWN_LIMIT } from "../engine/campaign.ts";
+  import { fightersIn, goalOpen, maxSize, movesFor, placeOf, YAWN_LIMIT } from "../engine/campaign.ts";
   import type { Band, Game, Pack, PlaceDef } from "../engine/types.ts";
   import type { Sound } from "../lib/sound.ts";
   import { view } from "../lib/view.svelte.ts";
@@ -50,7 +50,9 @@
     if (!hasFolk(band)) return "This band is empty. Add friends in Camp.";
     if (game.turn === 1) return game.bands.some((b) => b.to) ? "Tap Go when you are ready." : "Tap a glowing town to walk there.";
     if (arrowTurn === turnKey) return "Purple arrows show where the gloom will walk.";
-    if (game.turn === 3 && game.coins >= 35) return "You have coins! Open Camp to get new friends.";
+    // new friends only when a band has room for one, so the tip never leads to a camp full of waiting
+    if (game.turn === 3 && game.coins >= 35)
+      return game.bands.some((b) => b.slots.filter((s) => s !== null).length < maxSize(game)) ? "You have coins! Open Camp to get new friends." : "You have coins! Open Camp to buy gear.";
     return "";
   });
 
@@ -108,6 +110,9 @@
     </span>
     <span class="stat turn" id="turn">turn <b>{game.turn}</b></span>
   </header>
+
+  <!-- its own row above the board, always there, so it never covers a place and the board never jumps -->
+  <p class="hint" role="status">{hint}</p>
 
   <div class="boardwrap">
     <div class="board" class:port={!land}>
@@ -257,7 +262,6 @@
           </span>
         </button>
       {/each}
-      {#if hint}<p class="hint" role="status">{hint}</p>{/if}
       {#if toast}<p class="toast" role="status">{toast}</p>{/if}
     </div>
   </div>
@@ -273,7 +277,8 @@
           {:else}
             <b>{place.name}</b> is {placeKind(place)}{lit(place.id) ? " and it is lit." : " in the dark."}
           {/if}
-          {#if placeFoe}
+          <!-- who waits in a locked keep can wait: the words say what matters, and they fit the line -->
+          {#if placeFoe && !(place.id === pack.goal && !goalOpen(pack, game))}
             <span class="foes">
               {#each placeFoe.units as u, i (i)}<span class="mini"><Figure kind={u.foe} foe /></span>{/each}
               {#if placeFoe.yawns > 0}

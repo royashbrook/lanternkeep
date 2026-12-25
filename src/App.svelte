@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import { emberdale as pack } from "./content/emberdale.ts";
-  import { clearNews, currentBattle, endTurn, finishBattle, newGame, placeOf, planMove, rewardFor } from "./engine/campaign.ts";
+  import { clearNews, currentBattle, endTurn, finishBattle, newGame, placeOf, planMove, rewardFor, sharing } from "./engine/campaign.ts";
   import { fromCode, toCode } from "./engine/save.ts";
   import type { Game, News } from "./engine/types.ts";
   import { installControl } from "./install.ts";
@@ -230,6 +230,7 @@
       log={battle}
       where={placeOf(pack, game.bands.find((b) => b.id === game?.queue[0].band)!.at).name}
       bandName={game.bands.find((b) => b.id === game?.queue[0].band)!.name}
+      helpers={sharing(game).map((id) => game?.bands.find((b) => b.id === id)?.name ?? "")}
       foeName={pack.gloom.find((d) => d.id === game?.queue[0].gloom)!.name}
       reward={rewardFor(pack, game, battle)}
       {sound}

@@ -200,7 +200,7 @@ button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke
 .mapscreen {
   height: 100%;
   display: grid;
-  grid-template: "hud" auto "board" minmax(0, 1fr) "tray" auto / minmax(0, 1fr);
+  grid-template: "hud" auto "hint" auto "board" minmax(0, 1fr) "tray" auto / minmax(0, 1fr);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .hud { grid-area: hud; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 6px 76px 4px 8px; }
@@ -297,27 +297,47 @@ button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke
 .pin:not(.lit) .name { background: var(--surface-sunk); color: var(--ink-dim); }
 .pin.can .name { background: var(--accent); color: var(--ink-on-accent); }
 .pin.planned .name { background: var(--accent-dim); color: var(--ink-on-accent); }
-.hint, .toast {
+.toast {
   position: absolute;
   left: 50%;
+  bottom: 8px;
   transform: translateX(-50%);
   max-width: 92%;
   width: max-content;
   padding: 5px 14px;
   border-radius: var(--radius-round);
+  background: var(--surface-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow);
   font-weight: 700;
   font-size: clamp(0.82rem, 2cqmin + 0.4rem, 1.05rem);
   text-align: center;
   pointer-events: none;
 }
-.hint { top: 8px; background: var(--ink); color: var(--glow); }
-.toast { bottom: 8px; background: var(--surface-raised); color: var(--ink); box-shadow: var(--shadow); }
+/* the hint has a row of its own above the board, one line tall even when empty, so it covers no place */
+.hint {
+  grid-area: hint;
+  justify-self: center;
+  max-width: calc(100% - 12px);
+  min-height: calc(1.3em + 6px);
+  margin: 0 6px 4px;
+  padding: 3px 12px;
+  border-radius: var(--radius-round);
+  background: var(--ink);
+  color: var(--glow);
+  font-weight: 700;
+  font-size: clamp(0.76rem, 3.4vw, 1.05rem);
+  line-height: 1.3;
+  text-align: center;
+}
+.hint:empty { background: none; }
 
 .tray { grid-area: tray; display: grid; grid-template: "info info" auto "bands actions" auto / minmax(0, 1fr) auto; gap: 6px 8px; padding: 6px 8px 8px; }
-.infoline { grid-area: info; min-height: 28px; display: flex; align-items: center; }
-.placeinfo { font-size: 0.92rem; color: var(--night-ink); display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; }
+/* as tall as its longest words, even when it says less, so the board above never jumps when a place is tapped */
+.infoline { grid-area: info; min-height: 31px; display: flex; align-items: center; }
+.placeinfo { font-size: 0.92rem; line-height: 1.35; color: var(--night-ink); }
 .placeinfo b { color: var(--glow); }
-.foes { display: inline-flex; align-items: center; gap: 1px; }
+.foes { display: inline-flex; align-items: center; gap: 1px; margin-left: 4px; vertical-align: middle; }
 .mini { display: inline-block; width: 24px; height: 30px; }
 .sleepy { margin-left: 5px; font-size: 0.8rem; color: var(--night-dim); }
 .warn { color: var(--warn); font-weight: 700; }
@@ -351,14 +371,17 @@ button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke
 .peekcell.backrow { opacity: 0.86; }
 @media (orientation: portrait) and (max-width: 560px) {
   .tray { grid-template: "info" auto "bands" auto "actions" auto / minmax(0, 1fr); }
+  /* a line of words and a line of gloomlings */
+  .infoline { min-height: 52px; }
   .actions button { flex: 1; }
   .chip { max-width: none; }
 }
 
 @media (orientation: landscape) {
   .mapscreen {
-    grid-template: "board hud" auto "board tray" minmax(0, 1fr) / minmax(0, 1fr) clamp(196px, 24vw, 280px);
+    grid-template: "board hud" auto "board hint" auto "board tray" minmax(0, 1fr) / minmax(0, 1fr) clamp(196px, 24vw, 280px);
   }
+  .hint { justify-self: stretch; margin: 0 8px 4px 4px; border-radius: var(--radius-sm); font-size: 0.88rem; }
   .hud { padding: 22px 6px 4px 4px; }
   .tray { grid-template: "info" auto "peek" minmax(0, 1fr) "bands" auto "actions" auto / minmax(0, 1fr); padding: 4px 8px 8px 4px; }
   .peek { display: block; min-height: 0; overflow: hidden; }
@@ -540,7 +563,8 @@ button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke
   place-items: center;
   padding: 16px;
   overflow: hidden;
-  background: var(--scrim);
+  /* solid, so no map label ever shows through the words */
+  background: radial-gradient(circle at 50% 42%, var(--plum), var(--surface) 70%);
   animation: fadein 0.25s ease;
 }
 .litmoment { background: radial-gradient(circle at 50% 42%, var(--accent-dim), var(--plum) 46%, var(--surface) 82%); }
@@ -672,6 +696,10 @@ button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke
 .cell.full { border-style: solid; touch-action: none; }
 .cell.picked { border-color: var(--accent-dim); background: var(--glow); }
 .cell.target { border-color: var(--accent-dim); }
+/* an empty spot in a full band: shut to newcomers, and it looks it */
+.cell.locked { justify-content: center; gap: 2px; border-style: dotted; background: var(--surface-sunk); }
+.cell.locked .rowword { margin: 0; }
+.cell .lock { width: 20px; height: 20px; fill: none; stroke: var(--ink-dim); stroke-width: 2.4; stroke-linecap: round; }
 .rowword { margin: auto; color: var(--ink-dim); font-size: 0.78rem; font-weight: 600; }
 .figcell { display: block; flex: 1 1 0; min-height: 0; width: 100%; pointer-events: none; }
 .figcell .fig { width: 100%; height: 100%; }
