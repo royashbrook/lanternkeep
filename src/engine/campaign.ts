@@ -325,11 +325,10 @@ export function finishBattle(pack: Pack, g: Game): Game {
   return settle(pack, n);
 }
 
-/** a new friend joins the band with the fewest friends that has room, else waits in camp. those who
- * guard or charge in take the front row, everyone else the back, as How to play says */
+/** a new friend joins the first band with room, else waits in camp. those who guard or charge in
+ * take the front row, everyone else the back, as How to play says */
 function seat(pack: Pack, g: Game, f: Fighter) {
-  const count = (b: Band) => b.slots.filter((s) => s !== null).length;
-  const band = g.bands.filter((b) => count(b) < maxSize(g)).sort((a, b) => count(a) - count(b))[0];
+  const band = g.bands.find((b) => b.slots.filter((s) => s !== null).length < maxSize(g));
   const c = pack.classes[f.cls];
   const order = c.guards || c.charge ? [1, 0, 2, 4, 3, 5] : [4, 3, 5, 1, 0, 2];
   const slot = order.find((s) => band?.slots[s] === null);

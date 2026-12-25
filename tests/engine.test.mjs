@@ -378,13 +378,12 @@ const roomy = () => {
   return g;
 };
 
-test("a new friend joins the band with the fewest friends, in the row that fits its class", () => {
-  let g = recruit(pack, roomy(), "archer");
-  assert.equal(g.bands[2].slots.indexOf(g.fighters.at(-1).id), 4, "an archer: the empty band, back row");
-  g = recruit(pack, g, "knight");
-  assert.equal(g.bands[2].slots.indexOf(g.fighters.at(-1).id), 1, "a knight: front row");
-  g = recruit(pack, g, "knight");
-  assert.equal(g.bands[2].slots.indexOf(g.fighters.at(-1).id), 0, "the next knight: still the front row");
+test("a new friend joins the first band with room, in the row that fits its class", () => {
+  let g = recruit(pack, roomy(), "knight");
+  assert.equal(g.bands[0].slots.indexOf(g.fighters.at(-1).id), 0, "a knight: the first band, front row");
+  g = recruit(pack, g, "archer");
+  assert.equal(g.bands[1].slots.indexOf(g.fighters.at(-1).id), 3, "an archer: the first band is full now, so the next, back row");
+  assert.ok(g.bands[2].slots.every((s) => s === null), "a new band is not filled ahead of a band with room");
 });
 
 test("a back row that is full sends the friend to the front instead", () => {
@@ -398,7 +397,7 @@ test("a back row that is full sends the friend to the front instead", () => {
   assert.equal(n.bands[2].slots.indexOf(n.fighters.at(-1).id), 1);
 });
 
-test("a captain who wakes up after a fort fills the new empty band", () => {
+test("a captain who wakes up after a fort joins the first band with room, in its row", () => {
   let g = structuredClone(newGame(pack, 1));
   const foe = g.gloom.find((b) => b.id === "g-moss");
   for (const u of foe.units) u.hp = 1;
@@ -410,7 +409,8 @@ test("a captain who wakes up after a fort fills the new empty band", () => {
   g = finishBattle(pack, endTurn(pack, g));
   const captain = g.fighters.at(-1);
   assert.ok(captain.captain);
-  assert.ok(g.bands[2].slots.includes(captain.id), "the new band is not left empty");
+  assert.equal(pack.classes[captain.cls].guards, true, "this captain is a knight");
+  assert.equal(g.bands[0].slots.indexOf(captain.id), 0, "the first band, front row");
 });
 
 test("lighting the great lantern wins and nothing runs after it", () => {
