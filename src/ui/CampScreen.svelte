@@ -256,6 +256,8 @@
           </button>
         {/each}
       </div>
+      <!-- hired names come round again in a big camp, so the class tells two Dumplings apart. a captain is one of a kind -->
+      {#if gearF}<p class="gearfor">Gear for <b>{gearF.name}</b>{gearF.captain ? "" : ` the ${gearF.cls}`}</p>{/if}
       <div class="geargrid">
         {#each gearItems as g (g.id)}
           <article class="gearcard" class:owned={gearF?.gear === g.id}>
