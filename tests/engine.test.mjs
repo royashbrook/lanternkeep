@@ -353,8 +353,28 @@ test("two bands that walk to the same gloom both grow, though only the first one
   assert.equal(currentBattle(pack, met).win, true);
   const after = play(met);
   assert.equal(after.fights, met.fights + 1, "one battle");
-  const xp = rewardFor(pack, met, currentBattle(pack, met)).xp;
-  for (const f of after.fighters) assert.equal(f.xp, xp, `${f.name} got the stars`);
+  const reward = rewardFor(pack, met, currentBattle(pack, met));
+  for (const f of after.fighters) assert.equal(f.xp, reward.xp, `${f.name} got the stars`);
+  // the coins come once for the battle, not once for each band that helped
+  const income = after.lit.reduce((sum, id) => sum + pack.places.find((p) => p.id === id).income, 0);
+  const gift = pack.places.find((p) => p.id === "mill").gift;
+  assert.equal(after.phase, "plan");
+  assert.equal(after.coins, met.coins + reward.coins + gift + income);
+});
+
+test("a band at another gloom gets nothing from a win it was not at, and still gets its own battle", () => {
+  const g = structuredClone(newGame(pack, 1));
+  g.lit.push("pebble");
+  for (const u of g.gloom.find((b) => b.id === "g-mill").units) u.hp = 1;
+  g.bands[0].to = "mill";
+  g.bands[1].at = "pebble";
+  g.bands[1].to = "moss";
+  const met = endTurn(pack, g);
+  assert.deepEqual(met.queue, [{ band: 1, gloom: "g-mill" }, { band: 2, gloom: "g-moss" }]);
+  assert.equal(currentBattle(pack, met).win, true);
+  const next = finishBattle(pack, met);
+  for (const f of fightersIn(next, next.bands[1])) assert.equal(f.xp, 0, `${f.name} was not there`);
+  assert.deepEqual(next.queue, [{ band: 2, gloom: "g-moss" }], "the second band still fights its own gloom");
 });
 
 test("a band that loses still lets the next band try, and nobody shares a loss", () => {
@@ -366,6 +386,9 @@ test("a band that loses still lets the next band try, and nobody shares a loss",
   assert.equal(currentBattle(pack, met).win, false);
   const next = finishBattle(pack, met);
   assert.deepEqual(next.queue.map((m) => m.band), [2], "the second band gets its own battle");
+  const lost = rewardFor(pack, met, currentBattle(pack, met)).xp;
+  for (const f of fightersIn(next, next.bands[0])) assert.equal(f.xp, lost, `${f.name} gets the stars for trying`);
+  for (const f of fightersIn(next, next.bands[1])) assert.equal(f.xp, 0, `${f.name} gets nothing from a loss`);
 });
 
 /** three bands open, each holds four, and the third is new and empty */
