@@ -696,6 +696,10 @@ button svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke
 .cell.full { border-style: solid; touch-action: none; }
 .cell.picked { border-color: var(--accent-dim); background: var(--glow); }
 .cell.target { border-color: var(--accent-dim); }
+/* an empty spot in a full band: shut to newcomers, and it looks it */
+.cell.locked { justify-content: center; gap: 2px; border-style: dotted; background: var(--surface-sunk); }
+.cell.locked .rowword { margin: 0; }
+.cell .lock { width: 20px; height: 20px; fill: none; stroke: var(--ink-dim); stroke-width: 2.4; stroke-linecap: round; }
 .rowword { margin: auto; color: var(--ink-dim); font-size: 0.78rem; font-weight: 600; }
 .figcell { display: block; flex: 1 1 0; min-height: 0; width: 100%; pointer-events: none; }
 .figcell .fig { width: 100%; height: 100%; }

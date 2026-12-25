@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { untrack } from "svelte";
-  import { fightersIn, goalOpen, movesFor, placeOf, YAWN_LIMIT } from "../engine/campaign.ts";
+  import { fightersIn, goalOpen, maxSize, movesFor, placeOf, YAWN_LIMIT } from "../engine/campaign.ts";
   import type { Band, Game, Pack, PlaceDef } from "../engine/types.ts";
   import type { Sound } from "../lib/sound.ts";
   import { view } from "../lib/view.svelte.ts";
@@ -50,7 +50,9 @@
     if (!hasFolk(band)) return "This band is empty. Add friends in Camp.";
     if (game.turn === 1) return game.bands.some((b) => b.to) ? "Tap Go when you are ready." : "Tap a glowing town to walk there.";
     if (arrowTurn === turnKey) return "Purple arrows show where the gloom will walk.";
-    if (game.turn === 3 && game.coins >= 35) return "You have coins! Open Camp to get new friends.";
+    // new friends only when a band has room for one, so the tip never leads to a camp full of waiting
+    if (game.turn === 3 && game.coins >= 35)
+      return game.bands.some((b) => b.slots.filter((s) => s !== null).length < maxSize(game)) ? "You have coins! Open Camp to get new friends." : "You have coins! Open Camp to buy gear.";
     return "";
   });
 

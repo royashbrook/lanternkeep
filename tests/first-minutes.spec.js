@@ -98,3 +98,70 @@ for (const [name, viewport] of Object.entries(SIZES)) {
     });
   });
 }
+
+test.describe("phone", () => {
+  test.use({ viewport: SIZES.phone });
+
+  const full = () => {
+    const g = structuredClone(newGame(pack, 5));
+    g.coins = 500;
+    g.lit.push("pebble");
+    return g;
+  };
+  const cell = (page, band, slot) => page.locator(`[data-band="${band}"][data-slot="${slot}"]`);
+
+  test("a friend hired into full bands is told what to do, and only real spots light up", async ({ page }) => {
+    await seed(page, full());
+    await page.goto("/");
+    await page.locator("#play").click();
+    await page.locator("#camp").click();
+    await page.locator("#tab-hire").click();
+    await page.locator('[data-hire="archer"]').click();
+    await expect(page.locator(".lead")).toContainText("full");
+    await expect(page.locator(".lead")).toContainText("swap");
+    await page.locator("#tab-bands").click();
+    const g0 = await state(page);
+    const newcomer = g0.fighters.at(-1).id;
+    await page.locator(`[data-benched="${newcomer}"]`).click();
+    // the empty spots in a full band are shut, and only the friends to swap with light up
+    for (const b of g0.bands)
+      for (const [slot, id] of b.slots.entries()) {
+        const c = cell(page, b.id, slot);
+        if (id === null) {
+          await expect(c).not.toHaveClass(/target/);
+          await expect(c).toHaveClass(/locked/);
+        } else await expect(c).toHaveClass(/target/);
+      }
+    const empty = g0.bands[0].slots.indexOf(null);
+    await cell(page, 1, empty).click();
+    await expect(page.locator(".lead")).toContainText(`${g0.bands[0].name} is full`);
+    expect((await state(page)).bands).toEqual(g0.bands);
+    // the swap the words point at works
+    await cell(page, 1, 1).click();
+    expect((await state(page)).bands[0].slots[1]).toBe(newcomer);
+    await expect(page.locator("[data-benched]")).toHaveCount(1);
+  });
+
+  test("a fighter moving inside its own full band can still use the empty spots", async ({ page }) => {
+    await seed(page, full());
+    await page.goto("/");
+    await page.locator("#play").click();
+    await page.locator("#camp").click();
+    const g0 = await state(page);
+    const empty = g0.bands[0].slots.indexOf(null);
+    await cell(page, 1, 1).click();
+    await expect(cell(page, 1, empty)).toHaveClass(/target/);
+    await expect(cell(page, 2, g0.bands[1].slots.indexOf(null))).not.toHaveClass(/target/);
+    await cell(page, 1, empty).click();
+    expect((await state(page)).bands[0].slots[empty]).toBe(g0.bands[0].slots[1]);
+  });
+
+  test("the turn 3 coins hint never sends a kid to hire into full bands", async ({ page }) => {
+    await seed(page, { ...full(), turn: 3, coins: 100 });
+    await page.goto("/");
+    await page.locator("#play").click();
+    await expect(page.locator(".hint")).not.toHaveText(/new friends/);
+    await expect(page.locator(".hint")).toHaveText(/gear/);
+  });
+
+});
