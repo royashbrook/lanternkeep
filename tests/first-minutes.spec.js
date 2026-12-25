@@ -164,4 +164,14 @@ test.describe("phone", () => {
     await expect(page.locator(".hint")).toHaveText(/gear/);
   });
 
+  test("two bands at one gloom: the result says the second band helped too", async ({ page }) => {
+    const g = structuredClone(newGame(pack, 1));
+    for (const u of g.gloom.find((b) => b.id === "g-mill").units) u.hp = 1;
+    for (const b of g.bands) b.to = "mill";
+    await seed(page, endTurn(pack, g));
+    await page.goto("/");
+    await page.locator("#play").click();
+    await page.locator("#skip").click();
+    await expect(page.locator(".resultcard")).toContainText(`${g.bands[1].name} helped too`);
+  });
 });

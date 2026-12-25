@@ -9,8 +9,11 @@
   import Scenery from "./Scenery.svelte";
   import { cap } from "./words.ts";
 
-  let { pack, log, where, bandName, foeName, reward, sound, held, onDone, onMenu }: {
-    pack: Pack; log: BattleLog; where: string; bandName: string; foeName: string;
+  let { pack, log, where, bandName, helpers, foeName, reward, sound, held, onDone, onMenu }: {
+    pack: Pack; log: BattleLog; where: string; bandName: string;
+    /** other bands that walked here too. a win shares its stars with them */
+    helpers: string[];
+    foeName: string;
     reward: { xp: number; coins: number }; sound: Sound;
     /** a menu is open over the battle, so it holds still */
     held: boolean;
@@ -293,6 +296,7 @@
           {#if log.win}The gloomlings poofed into happy sparks.
           {:else}They walk home and feel fine. The gloom is getting sleepier, so try again!{/if}
         </p>
+        {#if log.win && helpers.length}<p>{helpers.join(" and ")} helped too, so they get the stars as well.</p>{/if}
         <p class="spoils">
           <span><svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 6l1.800 3.800 4.200.5-3.100 2.900.8 4.100-3.700-2.100-3.700 2.100.8-4.100L6 10.300l4.200-.5z" /></svg>+{reward.coins} coins</span>
           <span>+{reward.xp} stars each</span>
