@@ -275,6 +275,7 @@
     </div>
     <div class="sheetbtns">
       <button class="secondary" onclick={() => (sheet = "howto")}>How to play</button>
+      <button type="button" id="game-files" class="secondary" onclick={() => location.replace('/transfer.html')}>Save / load files</button>
       {#if game}<button id="open-code" class="secondary" onclick={() => { codeNote = ""; sheet = "code"; }}>Save code</button>{/if}
       {#if !game}<button id="open-code" class="secondary" onclick={() => { codeNote = ""; sheet = "code"; }}>Load a save code</button>{/if}
     </div>
